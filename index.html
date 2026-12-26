@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Family Fun Game</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fun Game">
+<meta name="theme-color" content="#143a2a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+<style>
+#lock { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: #143a2a; color: #fdf6e3; font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; text-align: center; }
+#lock form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; }
+#lock h1 { margin: 0; font: 700 42px 'Mountains of Christmas', serif; color: #f0c864; }
+#lock input { font: inherit; font-size: 18px; padding: 14px; border-radius: 12px; border: 3px solid #f0c864; text-align: center; }
+#lock button { font: inherit; font-size: 20px; font-weight: 700; padding: 14px; border: 0; border-radius: 12px; background: #f0c864; color: #1d2a29; }
+#lock p { margin: 0; min-height: 1.4em; }
+body { margin: 0; background: #143a2a; }
+#app-shell[hidden], #lock[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="lock">
+<form id="unlock">
+<h1>Family Fun Game</h1>
+<label for="code">Type the family passcode</label>
+<input id="code" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<button type="submit">Open the game</button>
+<p id="msg" role="status"></p>
+</form>
+</div>
+<div id="app-shell" hidden>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="lights" aria-hidden="true"></div>
+<div id="app"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+</div>
+<script>
+(function () {
+  var SAVED = 'family-game-passcode';
+  var lock = document.getElementById('lock'), shell = document.getElementById('app-shell');
+  var form = document.getElementById('unlock'), input = document.getElementById('code'), msg = document.getElementById('msg');
+  var file = null;
+  function normalize(s) { return s.trim().toLowerCase().replace(/\s+/g, ' '); }
+  function load() {
+    return file || (file = fetch('game.enc?v=eba3548584').then(function (r) {
+      if (!r.ok) throw new Error('offline');
+      return r.arrayBuffer();
+    }).catch(function (e) { file = null; throw e; }));
+  }
+  function open(code) {
+    return load().then(function (buf) {
+      return crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: buf.slice(0, 16), iterations: 600000, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      }).then(function (key) {
+        return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(16, 28) }, key, buf.slice(28));
+      });
+    }).then(function (plain) {
+      var game = JSON.parse(new TextDecoder().decode(plain));
+      var style = document.createElement('style');
+      style.textContent = game.css;
+      document.head.appendChild(style);
+      lock.hidden = true; shell.hidden = false;
+      window.FG_COVER = game.cover;
+      game.scripts.concat(['FG.snow();']).forEach(function (text) {
+        var s = document.createElement('script');
+        s.textContent = text;
+        document.body.appendChild(s);
+      });
+    });
+  }
+  function fail(e) {
+    msg.textContent = e && e.name === 'OperationError' ? 'That passcode did not work. Check the spelling.' : 'Could not load the game. Check your connection and try again.';
+    form.querySelector('button').disabled = false;
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = normalize(input.value);
+    form.querySelector('button').disabled = true;
+    msg.textContent = 'Opening...';
+    open(code).then(function () {
+      try { localStorage.setItem(SAVED, code); } catch (err) { /* private mode */ }
+    }).catch(fail);
+  });
+  var saved = null;
+  try { saved = localStorage.getItem(SAVED); } catch (e) { /* private mode */ }
+  if (saved) {
+    msg.textContent = 'Opening...';
+    open(saved).catch(function (e) {
+      if (e && e.name === 'OperationError') localStorage.removeItem(SAVED);
+      fail(e);
+    });
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
