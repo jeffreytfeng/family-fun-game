@@ -48,7 +48,7 @@ body { margin: 0; background: #143a2a; }
   var file = null;
   function normalize(s) { return s.trim().toLowerCase().replace(/\s+/g, ' '); }
   function load() {
-    return file || (file = fetch('game.enc?v=eba3548584').then(function (r) {
+    return file || (file = fetch('game.enc?v=77242f8373').then(function (r) {
       if (!r.ok) throw new Error('offline');
       return r.arrayBuffer();
     }).catch(function (e) { file = null; throw e; }));
@@ -81,6 +81,12 @@ body { margin: 0; background: #143a2a; }
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    // This tap is the only one before the game loads, so switch sound on now.
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      window.FG_AUDIO = window.FG_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+      window.FG_AUDIO.resume();
+    } catch (err) { /* audio unavailable */ }
     var code = normalize(input.value);
     form.querySelector('button').disabled = true;
     msg.textContent = 'Opening...';

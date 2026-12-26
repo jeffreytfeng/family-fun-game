@@ -1,5 +1,5 @@
-var CACHE = 'family-game-eba3548584';
-var FILES = ['./', 'game.enc?v=eba3548584', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+var CACHE = 'family-game-77242f8373';
+var FILES = ['./', 'game.enc?v=77242f8373', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });
